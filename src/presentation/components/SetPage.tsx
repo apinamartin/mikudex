@@ -5,13 +5,14 @@ import { filterCards } from '../../application/collection'
 import { recordSetTotals, setTotalCount } from '../../application/setTotals'
 import { TcgdexCatalog } from '../../adapters/tcgdex/TcgdexCatalog'
 import { ExcelXmlExporter } from '../../adapters/export/ExcelXmlExporter'
-import { reverseKey } from '../card-utils'
+import { rarityKind, reverseKey } from '../card-utils'
 import { BinderPage } from './BinderPage'
 import type { BinderPageSize } from './BinderPage'
 import { DetailedCardRow } from './DetailedCardRow'
 import { GridCard } from './GridCard'
 import { Logo } from './Logo'
 import { RarityBreakdown } from './RarityBreakdown'
+import { RaritySymbol } from './RaritySymbol'
 
 const catalog = new TcgdexCatalog()
 const exporter = new ExcelXmlExporter()
@@ -23,6 +24,21 @@ const filters: { id: CardFilter; label: string }[] = [
 ]
 
 type DisplayCard = { card: CardBrief; reverse: boolean }
+type RarityOption = { id: string; label: string; count: number; reverse: boolean; unknown: boolean }
+
+const REVERSE_HOLO_RARITY = 'Reverse Holo'
+const UNKNOWN_RARITY = 'Missing card details'
+const RARITY_ORDER: Record<string, number> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+  double: 3,
+  'ace-spec': 4,
+  illustration: 5,
+  ultra: 6,
+  'secret-art': 7,
+  hyper: 8,
+}
 
 type CardLayout = 'grid' | 'details' | 'binder'
 
@@ -111,18 +127,21 @@ async function loadSetDetails(cards: CardBrief[]): Promise<Record<string, CardDe
 export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership }: Props) {
   const cardContainerRef = useRef<HTMLDivElement>(null)
   const filterPositionsRef = useRef<Map<string, DOMRect> | null>(null)
+  const bulkOwnershipMenuRef = useRef<HTMLDetailsElement>(null)
+  const cardFilterMenuRef = useRef<HTMLDetailsElement>(null)
+  const rarityFilterMenuRef = useRef<HTMLDetailsElement>(null)
   const [filter, setFilter] = useState<CardFilter>('all')
   const [showReverseHolos, setShowReverseHolos] = useState(() => localStorage.getItem('mikudex.show-reverse-holos') !== 'false')
   const [details, setDetails] = useState<Record<string, CardDetails>>({})
   const [columnProfile, setColumnProfile] = useState(() => gridColumnProfile(window.innerWidth))
   const [columns, setColumns] = useState(() => readGridColumns(window.innerWidth))
   const [layout, setLayout] = useState<CardLayout>(() => readLayout(localStorage.getItem('mikudex.card-layout')))
+  const [rarityFilter, setRarityFilter] = useState<string | null>(null)
   const [pageSize, setPageSize] = useState<BinderPageSize>(() => readPageSize(localStorage.getItem('mikudex.binder-page-size')))
   const [page, setPage] = useState(0)
   const [loadingDetails, setLoadingDetails] = useState(() => Boolean(cardSet.cards?.length))
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
-  const [filtersExpanded, setFiltersExpanded] = useState(false)
 
   useEffect(() => {
     localStorage.setItem(`mikudex.grid-columns.${columnProfile}`, String(columns))
@@ -191,6 +210,31 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
     ])
   }, [cardSet.cards, details, ownership, withReverseHolos])
 
+  const rarityOptions = useMemo<RarityOption[]>(() => {
+    const grouped = new Map<string, RarityOption>()
+    displayCards.forEach(entry => {
+      const label = entry.reverse ? REVERSE_HOLO_RARITY : details[entry.card.id]?.rarity ?? UNKNOWN_RARITY
+      const id = label
+      const option = grouped.get(id) ?? {
+        id,
+        label,
+        count: 0,
+        reverse: entry.reverse,
+        unknown: label === UNKNOWN_RARITY,
+      }
+      option.count += 1
+      grouped.set(id, option)
+    })
+    return [...grouped.values()].sort((left, right) => {
+      if (left.reverse) return right.reverse ? 0 : 1
+      if (right.reverse) return -1
+      if (left.unknown) return right.unknown ? 0 : 1
+      if (right.unknown) return -1
+      return (RARITY_ORDER[rarityKind(left.label)] ?? 500) - (RARITY_ORDER[rarityKind(right.label)] ?? 500)
+        || left.label.localeCompare(right.label)
+    })
+  }, [displayCards, details])
+
   const setOwnershipKeys = useMemo(() => (cardSet.cards ?? []).flatMap(card => {
     const reverseId = reverseKey(card.id)
     return [card.id, ...(details[card.id]?.variants?.reverse || ownership[reverseId] ? [reverseId] : [])]
@@ -201,10 +245,12 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
     return displayCards.filter(({ card, reverse }) => {
       const owned = (ownership[reverse ? reverseKey(card.id) : card.id] ?? 0) > 0
       const matchesFilter = filter === 'all' || (filter === 'owned' ? owned : !owned)
+      const rarity = reverse ? REVERSE_HOLO_RARITY : details[card.id]?.rarity ?? UNKNOWN_RARITY
+      const matchesRarity = rarityFilter === null || rarity === rarityFilter
       const matchesSearch = !term || card.name.toLowerCase().includes(term) || card.localId.toLowerCase().includes(term)
-      return matchesFilter && matchesSearch
+      return matchesFilter && matchesRarity && matchesSearch
     })
-  }, [displayCards, filter, ownership, search])
+  }, [displayCards, details, filter, ownership, rarityFilter, search])
 
   // Binder pages walk the whole checklist, so only the search box narrows it down.
   const binderCards = useMemo(() => {
@@ -221,6 +267,9 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
   // Until the variants arrive, the synced counters already know the real size of the checklist.
   const totalCount = loadingDetails ? setTotalCount(cardSet) : displayCards.length
   const neededCount = totalCount - ownedCount
+  const selectedFilterCount = filter === 'all' ? totalCount : filter === 'owned' ? ownedCount : neededCount
+  const selectedRarity = rarityFilter === null ? undefined : rarityOptions.find(option => option.id === rarityFilter)
+  const columnRangeProgress = (columns - 2) / (maxGridColumns(columnProfile) - 2) * 100
   const progress = {
     owned: ownedCount,
     total: totalCount,
@@ -257,6 +306,7 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
   }, [filter])
 
   function changeFilter(nextFilter: CardFilter) {
+    if (cardFilterMenuRef.current) cardFilterMenuRef.current.open = false
     if (nextFilter === filter) return
 
     const container = cardContainerRef.current
@@ -266,10 +316,18 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
     setFilter(nextFilter)
   }
 
+  function changeRarityFilter(nextRarity: string | null) {
+    if (rarityFilterMenuRef.current) rarityFilterMenuRef.current.open = false
+    setRarityFilter(nextRarity)
+  }
+
   function changeLayout(nextLayout: CardLayout) {
     if (nextLayout === layout) return
     // The binder is a full-checklist view: the owned / needed narrowing never carries over into it.
-    if (nextLayout === 'binder') setFilter('all')
+    if (nextLayout === 'binder') {
+      setFilter('all')
+      setRarityFilter(null)
+    }
     setLayout(nextLayout)
   }
 
@@ -288,10 +346,18 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
     return (ownership[key] ?? 0) > 0
   }
 
+  function setAllOwnership(owned: boolean) {
+    onSetOwnership(setOwnershipKeys, owned)
+    if (bulkOwnershipMenuRef.current) bulkOwnershipMenuRef.current.open = false
+  }
+
   return (
     <section className="set-page">
       <div className="set-sticky-header" role="region" aria-label={`${cardSet.name} collection controls`}>
-        <a className="back-link" href="/">← <span>All collections</span></a>
+        <a className="back-link" href="/">
+          <span className="material-symbols-outlined back-link-icon" aria-hidden="true">arrow_back</span>
+          <span>All collections</span>
+        </a>
 
         <div className="set-heading">
           <div className="set-title-group">
@@ -306,97 +372,158 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
             </div>
           </div>
 
-          <button className="export-button" onClick={() => exporter.exportSet(cardSet, ownership, filter, details, showReverseHolos)} title={`Export ${filter} cards to Excel`}>
-            <span>⇩</span> Export Excel <small>· {filter === 'all' ? 'all' : filter}</small>
-          </button>
+          <div className="set-header-actions">
+            <details className="bulk-ownership-menu" ref={bulkOwnershipMenuRef}>
+              <summary aria-label="Bulk ownership actions">
+                <span className="material-symbols-outlined bulk-ownership-icon" aria-hidden="true">cards</span>
+                <span>Mark all</span>
+                <span className="filters-toggle-arrow" aria-hidden="true" />
+              </summary>
+              <div className="bulk-ownership-menu-list">
+                <button type="button" onClick={() => setAllOwnership(true)} disabled={loadingDetails || setOwnershipKeys.length === 0}>
+                  Mark all owned
+                </button>
+                <button type="button" onClick={() => setAllOwnership(false)} disabled={loadingDetails || setOwnershipKeys.length === 0}>
+                  Mark all needed
+                </button>
+              </div>
+            </details>
+            <button className="export-button" onClick={() => exporter.exportSet(cardSet, ownership, filter, details, showReverseHolos)} title={`Export ${filter} cards to Excel`}>
+              <span className="material-symbols-outlined export-icon" aria-hidden="true">download_2</span> Export Excel <small className="export-filter-badge">{filter === 'all' ? 'All' : filter === 'owned' ? 'Owned' : 'Needed'}</small>
+            </button>
+          </div>
         </div>
 
-        <div className={`collection-controls${filtersExpanded ? ' filters-expanded' : ''}`}>
-          <div className="progress-track"><span style={{ width: `${progress.percent}%` }} /></div>
+        <div className="collection-summary">
+          <RarityBreakdown cards={displayCards} details={details} isOwned={isOwned} />
+          <div className="progress-track" role="progressbar" aria-label="Collection progress" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${progress.percent}%` }} />
+          </div>
+        </div>
 
+        <div className="collection-controls">
           <div className="view-settings">
-            <div className="layout-switch" aria-label="Card layout">
-              <button className={layout === 'grid' ? 'active' : ''} onClick={() => setLayout('grid')} aria-pressed={layout === 'grid'} title="Card grid">▦ <span>Cards</span></button>
-              <button className={layout === 'details' ? 'active' : ''} onClick={() => setLayout('details')} aria-pressed={layout === 'details'} title="Detailed rows">☷ <span>Details</span></button>
-              <button className={layout === 'binder' ? 'active' : ''} onClick={() => changeLayout('binder')} aria-pressed={layout === 'binder'} title="Card binder pages">▤ <span>Binder</span></button>
+            <div className="filter-search-group">
+              <details className={`card-filter-menu${layout === 'binder' ? ' is-disabled' : ''}`} ref={cardFilterMenuRef}>
+                <summary
+                  aria-label={`Card filter: ${filters.find(option => option.id === filter)?.label ?? 'All cards'}`}
+                  aria-disabled={layout === 'binder'}
+                  title={layout === 'binder' ? 'Binder always shows all cards' : undefined}
+                  onClick={event => { if (layout === 'binder') event.preventDefault() }}
+                >
+                  <span className="material-symbols-outlined card-filter-icon" aria-hidden="true">playing_cards</span>
+                  <span>{filters.find(option => option.id === filter)?.label ?? 'All cards'}</span>
+                  <small className="card-filter-count">{selectedFilterCount}</small>
+                  <span className="filters-toggle-arrow" aria-hidden="true" />
+                </summary>
+                <div className="card-filter-menu-list">
+                  {filters.filter(option => option.id !== filter).map(option => (
+                    <button key={option.id} type="button" onClick={() => changeFilter(option.id)}>
+                      <span>{option.label}</span>
+                      <small>
+                        {option.id === 'all' ? totalCount : option.id === 'owned' ? ownedCount : neededCount}
+                      </small>
+                    </button>
+                  ))}
+                </div>
+              </details>
+              <span className="filter-search-divider" aria-hidden="true" />
+              <label className="card-search">
+                <span className="material-symbols-outlined search-icon" aria-hidden="true">search</span>
+                <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by card name or number" aria-label="Search by card name or number" />
+              </label>
+              <details className={`rarity-filter-menu${layout === 'binder' ? ' is-disabled' : ''}`} ref={rarityFilterMenuRef}>
+                <summary
+                  aria-label={`Rarity filter: ${rarityFilter ?? 'All rarities'}`}
+                  aria-disabled={layout === 'binder'}
+                  title={layout === 'binder' ? 'Binder always shows all rarities' : undefined}
+                  onClick={event => { if (layout === 'binder') event.preventDefault() }}
+                >
+                  {rarityFilter === null ? (
+                    <span className="material-symbols-outlined rarity-filter-all-icon" aria-hidden="true">kid_star</span>
+                  ) : (
+                    <span className="rarity-filter-option-symbol" aria-hidden="true">
+                      {selectedRarity?.reverse
+                        ? <span className="rarity-symbol reverse-holo">✦</span>
+                        : selectedRarity?.unknown
+                          ? <span className="rarity-symbol unknown">—</span>
+                          : <RaritySymbol rarity={rarityFilter} />}
+                    </span>
+                  )}
+                  <span className="rarity-filter-label">{rarityFilter ?? 'All rarities'}</span>
+                  <small className="card-filter-count">{rarityFilter === null ? totalCount : rarityOptions.find(option => option.id === rarityFilter)?.count ?? 0}</small>
+                  <span className="filters-toggle-arrow" aria-hidden="true" />
+                </summary>
+                <div className="rarity-filter-menu-list">
+                  {rarityFilter !== null && (
+                    <button type="button" onClick={() => changeRarityFilter(null)}>
+                      <span className="material-symbols-outlined rarity-filter-all-icon" aria-hidden="true">kid_star</span>
+                      <span>All rarities</span>
+                      <small>{totalCount}</small>
+                    </button>
+                  )}
+                  {rarityOptions.filter(option => option.id !== rarityFilter).map(option => (
+                    <button key={option.id} type="button" onClick={() => changeRarityFilter(option.id)}>
+                      <span className="rarity-filter-option-symbol">
+                        {option.reverse
+                          ? <span className="rarity-symbol reverse-holo" title={REVERSE_HOLO_RARITY} aria-label={REVERSE_HOLO_RARITY}>✦</span>
+                          : option.unknown
+                            ? <span className="rarity-symbol unknown" title={UNKNOWN_RARITY} aria-label={UNKNOWN_RARITY}>—</span>
+                            : <RaritySymbol rarity={option.label} />}
+                      </span>
+                      <span className="rarity-filter-option-label">{option.label}</span>
+                      <small>{option.count}</small>
+                    </button>
+                  ))}
+                </div>
+              </details>
+              <label className="reverse-holo-filter" title="Show reverse holo copies beside their normal card">
+                <span className="tool-switch-label">Reverse holos</span>
+                <input type="checkbox" checked={showReverseHolos} onChange={event => setShowReverseHolos(event.target.checked)} />
+              </label>
             </div>
 
-            {layout === 'binder' && (
-              <div className="view-tools">
-                <label className={`tool-switch ${pageSize === 12 ? 'on' : ''}`} title="Off: 3 rows of 3 cards. On: 3 rows of 4 cards.">
-                  <input type="checkbox" checked={pageSize === 12} onChange={event => changePageSize(event.target.checked ? 12 : 9)} />
-                  <span className="tool-switch-track" aria-hidden="true"><i /></span>
-                  <span className="tool-switch-label">Cards per page</span>
-                  <output>{pageSize === 12 ? '3 × 4' : '3 × 3'}</output>
-                </label>
-              </div>
-            )}
+            <div className="view-settings-tools">
+              {layout === 'binder' && (
+                <div className="view-tools">
+                  <label className={`tool-switch ${pageSize === 12 ? 'on' : ''}`} title="Off: 3 rows of 3 cards. On: 3 rows of 4 cards.">
+                    <input type="checkbox" checked={pageSize === 12} onChange={event => changePageSize(event.target.checked ? 12 : 9)} />
+                    <span className="tool-switch-track" aria-hidden="true"><i /></span>
+                    <span className="tool-switch-label">Cards per page</span>
+                    <output>{pageSize === 12 ? '3 × 4' : '3 × 3'}</output>
+                  </label>
+                </div>
+              )}
 
-            {layout === 'grid' && (
-              <label className="density-control">
-                <span>CARDS PER ROW</span>
-                <input type="range" min="2" max={maxGridColumns(columnProfile)} step="1" value={columns} onChange={event => setColumns(Number(event.target.value))} aria-label="Cards per row" />
-                <output>{columns}</output>
-              </label>
-            )}
+              {layout === 'grid' && (
+                <label className="density-control">
+                  <span>Rows</span>
+                  <input
+                    type="range"
+                    min="2"
+                    max={maxGridColumns(columnProfile)}
+                    step="1"
+                    value={columns}
+                    onChange={event => setColumns(Number(event.target.value))}
+                    aria-label="Cards per row"
+                    style={{ '--range-progress': `${columnRangeProgress}%` } as CSSProperties}
+                  />
+                  <output>{columns}</output>
+                </label>
+              )}
+
+              <div className="layout-switch" aria-label="Card layout">
+                <button className={layout === 'grid' ? 'active' : ''} onClick={() => setLayout('grid')} aria-pressed={layout === 'grid'} title="Card grid"><span className="material-symbols-outlined layout-icon" aria-hidden="true">view_module</span> <span>Cards</span></button>
+                <button className={layout === 'details' ? 'active' : ''} onClick={() => setLayout('details')} aria-pressed={layout === 'details'} title="Detailed rows"><span className="material-symbols-outlined layout-icon" aria-hidden="true">view_list</span> <span>Details</span></button>
+                <button className={layout === 'binder' ? 'active' : ''} onClick={() => changeLayout('binder')} aria-pressed={layout === 'binder'} title="Card binder pages"><span className="material-symbols-outlined layout-icon" aria-hidden="true">book_ribbon</span> <span>Binder</span></button>
+              </div>
+            </div>
           </div>
 
           <div className="filter-panel">
-            <button
-              className="filters-toggle"
-              type="button"
-              aria-expanded={filtersExpanded}
-              aria-controls="set-filter-controls"
-              onClick={() => setFiltersExpanded(expanded => !expanded)}
-            >
-              <span className={`filters-toggle-arrow ${filtersExpanded ? 'expanded' : ''}`} aria-hidden="true" />
-              <span>Filters</span>
-              <small>{filter === 'all' ? 'All cards' : filter === 'owned' ? 'Owned' : 'Needed'}</small>
-            </button>
-
-            <div className="filter-panel-content" id="set-filter-controls" hidden={!filtersExpanded}>
-              <div className="set-tools">
-            {layout !== 'binder' && (
-              <div className="filter-tabs" aria-label="Filter cards">
-                {filters.map(option => (
-                  <button key={option.id} className={filter === option.id ? 'filter-tab selected' : 'filter-tab'} onClick={() => changeFilter(option.id)}>
-                    {option.label}
-                    <span>
-                      {option.id === 'all'
-                        ? totalCount
-                        : option.id === 'owned'
-                          ? ownedCount
-                          : neededCount}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <label className={`tool-switch ${showReverseHolos ? 'on' : ''}`} title="Show reverse holo copies beside their normal card">
-              <input type="checkbox" checked={showReverseHolos} onChange={event => setShowReverseHolos(event.target.checked)} />
-              <span className="tool-switch-track is-holo" aria-hidden="true"><i /></span>
-              <span className="tool-switch-label">Reverse holos</span>
-            </label>
-
-            <label className="card-search">
-              <span>⌕</span>
-              <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a card or number" aria-label="Find a card or number" />
-              <kbd>/</kbd>
-            </label>
-              </div>
-
+            <div className="filter-panel-content" id="set-filter-controls">
               <div className="set-action-row">
                 {error && <div className="error-banner">{error}</div>}
-                <RarityBreakdown cards={displayCards} details={details} isOwned={isOwned} />
-                <div className="bulk-ownership-actions" role="group" aria-label="Update all cards in this collection">
-                  <button type="button" onClick={() => onSetOwnership(setOwnershipKeys, true)} disabled={loadingDetails || setOwnershipKeys.length === 0}>
-                    Mark all owned
-                  </button>
-                  <button type="button" onClick={() => onSetOwnership(setOwnershipKeys, false)} disabled={loadingDetails || setOwnershipKeys.length === 0}>
-                    Mark all needed
-                  </button>
-                </div>
               </div>
             </div>
           </div>

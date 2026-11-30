@@ -47,12 +47,12 @@ export function RarityBreakdown({ cards, details, isOwned }: Props) {
       rarityOrder(left.rarity) - rarityOrder(right.rarity) || left.rarity.localeCompare(right.rarity))
   }, [cards, details, isOwned])
 
-  return <div className="rarity-breakdown">
-    <button className="rarity-breakdown-toggle" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>
-      <span>Missing card details</span>
+  return <div className={`rarity-breakdown${expanded ? ' expanded' : ''}`}>
+    <button className="rarity-breakdown-toggle" type="button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded} aria-controls="rarity-breakdown-list">
+      <span>See by rarity</span>
       <span className={`filters-toggle-arrow ${expanded ? 'expanded' : ''}`} aria-hidden="true" />
     </button>
-    {expanded && <div className="rarity-breakdown-list">
+    {expanded && <div className="rarity-breakdown-list" id="rarity-breakdown-list">
       {rows.map(row => {
         const missing = row.total - row.owned
         const percent = row.total ? Math.round(row.owned / row.total * 100) : 0
@@ -73,4 +73,3 @@ export function RarityBreakdown({ cards, details, isOwned }: Props) {
     </div>}
   </div>
 }
-

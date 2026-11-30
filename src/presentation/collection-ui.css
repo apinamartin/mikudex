@@ -95,33 +95,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.bulk-ownership-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 0 0 8px;
-}
-
-.filters-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 34px;
-  margin-bottom: 8px;
-  padding: 0 9px;
-  border: 1px solid #303137;
-  border-radius: 5px;
-  background: #17181c;
-  color: #dedce0;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.filters-toggle:hover { border-color: #515159; }
-.filters-toggle:focus-visible { outline: 2px solid #ee6678; outline-offset: 2px; }
-.filters-toggle small { color: #929098; font-size: 10px; }
-
 .filters-toggle-arrow {
   width: 7px;
   height: 7px;
@@ -136,18 +109,30 @@
 .set-tools:not([hidden]) { flex-wrap: wrap; }
 .filter-panel { margin: 0 0 9px; }
 .filter-panel-content { display: flex; flex-direction: column; gap: 8px; }
-.filter-panel-content[hidden] { display: none; }
 .filter-panel-content > .set-tools { width: 100%; }
+
+.collection-summary {
+  position: relative;
+  z-index: 91;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+
+.collection-summary > .rarity-breakdown { width: auto; }
+.collection-summary .progress-track { width: 100%; margin: 0; }
 
 .collection-controls {
   position: sticky;
   top: 0;
   z-index: 90;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "progress progress" "views filters";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "views" "filters";
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   margin-bottom: 8px;
   padding: 10px clamp(12px, 3vw, 52px);
   border-bottom: 1px solid #2b2c32;
@@ -177,21 +162,99 @@
   padding-block: 4px;
 }
 
-.collection-controls .filter-panel { grid-area: filters; margin: 0; }
-.collection-controls .progress-track { grid-area: progress; width: 100%; margin: 0; }
-.collection-controls .filters-toggle { width: max-content; height: 32px; min-height: 32px; margin: 0; }
-.collection-controls .filter-panel-content {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  z-index: 1;
-  width: 100%;
-  padding: 8px clamp(12px, 3vw, 52px) 10px;
-  border-bottom: 1px solid #2b2c32;
-  background: #101114f7;
-  box-shadow: 0 10px 20px #0008;
+.card-filter-menu { position: relative; z-index: 100; }
+.card-filter-menu summary { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; width: 150px; height: 34px; padding: 0 10px; border: 1px solid #303137; border-radius: 6px; background: #17181c; color: #d7d5da; font: inherit; font-size: 10px; line-height: 1; cursor: pointer; list-style: none; white-space: nowrap; }
+.card-filter-menu summary .card-filter-icon { display: grid; width: 18px; height: 18px; flex: 0 0 18px; place-items: center; color: #e75067; font-size: 18px; line-height: 1; }
+.card-filter-menu summary::-webkit-details-marker { display: none; }
+.card-filter-menu summary:hover,
+.card-filter-menu[open] summary { border-color: #515159; color: #fff; }
+.card-filter-menu summary:focus-visible { outline: 2px solid #ee6678; outline-offset: 2px; }
+.card-filter-menu.is-disabled summary { opacity: .55; cursor: not-allowed; }
+.card-filter-menu.is-disabled summary:hover { border-color: #303137; color: #d7d5da; }
+.card-filter-menu summary .card-filter-count { color: #f07988; font-size: 9px; font-variant-numeric: tabular-nums; }
+.card-filter-menu summary .filters-toggle-arrow,
+.bulk-ownership-menu summary .filters-toggle-arrow { color: #aaa8ae; transition: transform .16s ease; }
+.card-filter-menu[open] summary .filters-toggle-arrow,
+.bulk-ownership-menu[open] summary .filters-toggle-arrow { transform: rotate(45deg) translateY(-2px); }
+.card-filter-menu-list { position: absolute; top: calc(100% + 6px); left: 0; z-index: 100; display: grid; gap: 3px; min-width: 100%; padding: 5px; border: 1px solid #34353b; border-radius: 6px; background: #191a1f; box-shadow: 0 10px 24px #000b; }
+.card-filter-menu-list button { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 32px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: #d7d5da; font: inherit; font-size: 10px; text-align: left; cursor: pointer; white-space: nowrap; }
+.card-filter-menu-list button:hover { background: #292329; color: #fff; }
+.card-filter-menu-list button:focus-visible { outline: 2px solid #ee6678; outline-offset: -2px; }
+.card-filter-menu-list small { color: #f07988; font-size: 9px; }
+
+.filter-search-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.filter-search-group .card-search { width: min(210px, 24vw); min-width: 110px; }
+.filter-search-group .card-search { box-sizing: border-box; height: 34px; align-items: center; }
+.filter-search-group .card-search .search-icon { display: grid; width: 18px; height: 18px; flex: 0 0 18px; place-items: center; font-size: 18px; line-height: 1; }
+.filter-search-group .card-search input { height: 100%; padding: 0; line-height: 1.2; }
+.back-link { display: inline-flex; align-items: center; gap: 5px; }
+.back-link span { margin-left: 0; }
+.back-link .back-link-icon { font-size: 18px; line-height: 1; }
+.export-button > .export-icon { display: inline-grid; width: 16px; height: 16px; place-items: center; margin-right: 5px; font-size: 16px; line-height: 1; vertical-align: middle; }
+.reverse-holo-filter { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid #303137; border-radius: 8px; background: #17181c; color: #d7d5da; font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .16s, background .16s, color .16s; }
+.reverse-holo-filter:hover { border-color: #515159; color: #fff; }
+.reverse-holo-filter input { width: 14px; height: 14px; flex: 0 0 14px; margin: 0; accent-color: #e75067; cursor: pointer; }
+.reverse-holo-filter input:focus-visible { outline: 2px solid #ee6678; outline-offset: 3px; }
+.reverse-holo-filter input:checked { accent-color: #e75067; }
+.reverse-holo-filter .tool-switch-label { letter-spacing: .2px; }
+.rarity-filter-menu { position: relative; z-index: 100; }
+.rarity-filter-menu summary { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; width: 150px; height: 34px; padding: 0 10px; border: 1px solid #303137; border-radius: 6px; background: #17181c; color: #d7d5da; font: inherit; font-size: 10px; line-height: 1; cursor: pointer; list-style: none; white-space: nowrap; }
+.rarity-filter-menu summary::-webkit-details-marker { display: none; }
+.rarity-filter-menu summary:hover,
+.rarity-filter-menu[open] summary { border-color: #515159; color: #fff; }
+.rarity-filter-menu summary:focus-visible { outline: 2px solid #ee6678; outline-offset: 2px; }
+.rarity-filter-menu.is-disabled summary { opacity: .55; cursor: not-allowed; }
+.rarity-filter-menu.is-disabled summary:hover { border-color: #303137; color: #d7d5da; }
+.rarity-filter-menu summary .rarity-filter-label { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rarity-filter-menu summary .rarity-filter-all-icon,
+.rarity-filter-menu-list .rarity-filter-all-icon { display: grid; width: 16px; height: 16px; flex: 0 0 16px; place-items: center; color: #e75067; font-size: 13px; line-height: 1; }
+.rarity-filter-menu summary .card-filter-count { flex: 0 0 22px; color: #f07988; font-size: 9px; font-variant-numeric: tabular-nums; text-align: right; }
+.rarity-filter-menu summary .rarity-filter-option-symbol { flex: 0 0 22px; }
+.rarity-filter-menu summary .filters-toggle-arrow { flex: 0 0 7px; }
+.rarity-filter-menu summary .filters-toggle-arrow { color: #aaa8ae; transition: transform .16s ease; }
+.rarity-filter-menu[open] summary .filters-toggle-arrow { transform: rotate(45deg) translateY(-2px); }
+.layout-switch button .layout-icon { font-size: 13px; line-height: 1; }
+.rarity-filter-menu-list { position: absolute; top: calc(100% + 6px); left: 0; z-index: 100; display: grid; gap: 3px; width: max-content; min-width: 100%; max-width: calc(100vw - 24px); max-height: min(360px, 60vh); overflow: auto; padding: 5px; border: 1px solid #34353b; border-radius: 6px; background: #191a1f; box-shadow: 0 10px 24px #000b; }
+.rarity-filter-menu-list button { box-sizing: border-box; display: flex; width: 100%; align-items: center; gap: 6px; min-height: 40px; padding: 7px 8px; border: 0; border-radius: 4px; background: transparent; color: #d7d5da; font: inherit; font-size: 10px; line-height: 2; text-align: left; cursor: pointer; }
+.rarity-filter-option-label { display: block; min-width: 0; flex: 1 1 auto; padding-bottom: 3px; line-height: 2; white-space: normal; overflow-wrap: anywhere; }
+.rarity-filter-menu-list button:hover { background: #292329; color: #fff; }
+.rarity-filter-menu-list button:focus-visible { outline: 2px solid #ee6678; outline-offset: -2px; }
+.rarity-filter-menu-list button > small { margin-left: auto; padding-left: 12px; color: #f07988; font-size: 9px; }
+.rarity-filter-option-symbol { display: inline-flex; width: 22px; height: 20px; flex: 0 0 22px; align-items: center; justify-content: center; }
+.rarity-filter-option-symbol .rarity-symbol { flex: 0 0 22px; }
+
+.card-filter-menu summary,
+.rarity-filter-menu summary,
+.reverse-holo-filter,
+.card-search,
+.density-control,
+.layout-switch,
+.layout-switch button,
+.card-filter-menu-list,
+.rarity-filter-menu-list,
+.bulk-ownership-menu summary,
+.bulk-ownership-menu-list,
+.export-button,
+.rarity-breakdown-row,
+.rarity-breakdown-list,
+.detail-card-row,
+.set-tile,
+.collection-total,
+.card-tile {
+  border-radius: 8px;
 }
+
+.card-filter-menu-list button,
+.rarity-filter-menu-list button,
+.bulk-ownership-menu-list button {
+  border-radius: 6px;
+}
+.filter-search-divider { width: 1px; height: 24px; flex: 0 0 1px; background: #414148; }
+.view-settings-tools { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.view-settings-tools .view-tools { display: flex; }
+
+.collection-controls .filter-panel { grid-area: filters; margin: 0; }
+.collection-controls .filter-panel-content { position: static; width: 100%; padding: 0; }
 
 .view-settings { flex-wrap: wrap; gap: 10px; margin: 2px 0 10px; }
 .density-control {
@@ -200,7 +263,7 @@
   gap: 9px;
   min-width: 0;
   min-height: 30px;
-  margin-left: auto;
+  margin-left: 0;
   padding: 4px 9px;
   border: 1px solid #303137;
   border-radius: 6px;
@@ -213,18 +276,48 @@
 
 .density-control input {
   appearance: none;
-  width: 112px;
-  height: 4px;
+  width: 88px;
+  height: 18px;
   margin: 0;
+  padding: 0;
   border-radius: 999px;
-  background: #35363d;
-  cursor: pointer;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: pan-y;
 }
+
+.density-control output {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid #393a40;
+  border-radius: 5px;
+  background: #202126;
+  color: #eee;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.density-control input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #e75067 0 var(--range-progress), #35363d var(--range-progress) 100%);
+  background-size: calc(100% - 12px) 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.density-control input::-moz-range-track { height: 4px; border-radius: 999px; background: #35363d; }
+.density-control input::-moz-range-progress { height: 4px; border-radius: 999px; background: #e75067; }
 
 .density-control input::-webkit-slider-thumb {
   appearance: none;
   width: 12px;
   height: 12px;
+  margin-top: -4px;
   border: 2px solid #17181c;
   border-radius: 50%;
   background: #e75067;
@@ -232,8 +325,8 @@
 }
 
 .density-control input::-moz-range-thumb {
-  width: 9px;
-  height: 9px;
+  width: 12px;
+  height: 12px;
   border: 2px solid #17181c;
   border-radius: 50%;
   background: #e75067;
@@ -267,73 +360,57 @@
   margin: 0;
 }
 
-.set-action-row .bulk-ownership-actions {
-  flex: 0 0 auto;
-  align-self: flex-start;
-  margin: 0 0 8px auto;
-}
-
-.bulk-ownership-actions button {
-  min-height: 32px;
-  padding: 0 11px;
-  border: 1px solid #393a40;
-  border-radius: 5px;
-  background: #202126;
-  color: #d7d5da;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  transition: border-color .16s, background .16s, color .16s;
-}
-
-.bulk-ownership-actions button:hover:not(:disabled) {
-  border-color: #e75067;
-  background: #2a2025;
-  color: #fff;
-}
-
-.bulk-ownership-actions button:focus-visible {
-  outline: 2px solid #ee6678;
-  outline-offset: 2px;
-}
-
-.bulk-ownership-actions button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
+.set-header-actions { display: flex; align-items: center; gap: 8px; }
+.bulk-ownership-menu { position: relative; z-index: 100; }
+.bulk-ownership-menu summary { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid #393a40; border-radius: 6px; background: #202126; color: #d7d5da; font: inherit; font-size: 10px; cursor: pointer; list-style: none; white-space: nowrap; }
+.bulk-ownership-menu summary .bulk-ownership-icon { color: #e75067; font-size: 16px; line-height: 1; }
+.bulk-ownership-menu summary::-webkit-details-marker { display: none; }
+.bulk-ownership-menu summary:hover,
+.bulk-ownership-menu[open] summary { border-color: #e75067; color: #fff; }
+.bulk-ownership-menu summary:focus-visible { outline: 2px solid #ee6678; outline-offset: 2px; }
+.bulk-ownership-menu summary .filters-toggle-arrow { color: #aaa8ae; transition: transform .16s; }
+.bulk-ownership-menu[open] summary .filters-toggle-arrow { transform: rotate(180deg); }
+.bulk-ownership-menu-list { position: absolute; top: calc(100% + 6px); left: 0; display: grid; gap: 4px; min-width: 154px; padding: 5px; border: 1px solid #34353b; border-radius: 6px; background: #191a1f; box-shadow: 0 10px 24px #000b; }
+.bulk-ownership-menu-list button { min-height: 32px; padding: 0 9px; border: 0; border-radius: 4px; background: transparent; color: #d7d5da; font: inherit; font-size: 10px; text-align: left; cursor: pointer; white-space: nowrap; }
+.bulk-ownership-menu-list button:hover:not(:disabled) { background: #292329; color: #fff; }
+.bulk-ownership-menu-list button:focus-visible { outline: 2px solid #ee6678; outline-offset: -2px; }
+.bulk-ownership-menu-list button:disabled { opacity: .5; cursor: not-allowed; }
 
 @media (max-width: 600px) {
   .tool-switch { padding: 3px 8px 3px 5px; gap: 6px; }
-  .bulk-ownership-actions button { min-height: 30px; }
   .set-tools:not([hidden]) { align-items: stretch; }
-  .set-tools .filter-tabs { flex: 1 1 100%; }
   .set-tools .tool-switch { align-self: flex-start; }
   .set-tools .card-search { flex: 1 1 100%; width: 100%; }
   .view-settings { align-items: center; }
-  .density-control { display: none; }
   .set-action-row { flex-wrap: wrap; }
   .set-action-row .error-banner { order: -2; flex-basis: 100%; }
-  .set-action-row .rarity-breakdown { order: 0; flex: 1 1 100%; width: 100%; max-width: none; }
-  .set-action-row .rarity-breakdown-toggle { font-size: 10px; }
-  .set-action-row .bulk-ownership-actions { order: -1; flex: 0 0 100%; justify-content: flex-end; margin: 0; }
   .set-heading { margin: 5px 0 7px; }
   .set-heading h1 { margin: 7px 0 4px; }
-  .progress-track { margin-bottom: 8px; }
+  .collection-summary { grid-template-columns: max-content minmax(0, 1fr); gap: 8px; }
+  .collection-summary .rarity-breakdown-toggle { font-size: 10px; }
   .view-settings { margin: 0 0 6px; }
   .filter-panel { margin-bottom: 3px; }
-  .filters-toggle { min-height: 30px; margin-bottom: 5px; }
   .collection-controls {
-    grid-template-areas: "progress progress" "views filters" "tools tools";
+    grid-template-areas: "views" "filters";
     gap: 8px;
     margin: 0 -12px 8px;
     padding: 8px 12px 6px;
   }
-  .collection-controls .view-settings { display: contents; }
-  .collection-controls .layout-switch { grid-area: views; justify-self: start; width: max-content; max-width: 100%; min-width: 0; }
-  .collection-controls .filter-panel { grid-area: filters; margin: 0; }
-  .collection-controls .view-tools { grid-area: tools; width: 100%; justify-content: space-between; }
-  .collection-controls .filter-panel-content { padding: 8px 12px 10px; }
-  .collection-controls .filter-panel-content[hidden] { display: none; }
+  .collection-controls .view-settings { flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+  .filter-search-group { flex: 1 1 100%; flex-wrap: wrap; row-gap: 6px; column-gap: 6px; }
+  .filter-search-group .card-search { flex: 1 1 auto; width: auto; min-width: 0; }
+  .view-settings-tools { margin-left: auto; gap: 5px; }
+  .card-filter-menu summary { width: 125px; padding-inline: 7px; gap: 5px; }
+  .rarity-filter-menu summary { width: 130px; padding-inline: 7px; gap: 4px; }
+  .reverse-holo-filter { padding-inline: 7px; gap: 5px; font-size: 11px; }
+  .density-control { gap: 4px; padding: 4px 5px; font-size: 7px; }
+  .density-control input { width: 34px; }
+  .density-control output { width: 22px; height: 22px; flex-basis: 22px; font-size: 9px; }
+  .layout-switch { gap: 1px; }
+  .layout-switch button { gap: 3px; padding: 5px 5px; }
+  .layout-switch button span { font-size: 8px; }
+  .collection-controls .layout-switch { justify-self: start; width: max-content; max-width: 100%; min-width: 0; }
+  .collection-controls .view-tools { width: auto; justify-content: flex-end; }
 }
 
 
@@ -398,24 +475,28 @@
 .rarity-symbol.hyper span:nth-child(2) { grid-column: 1; grid-row: 2; }
 .rarity-symbol.hyper span:nth-child(3) { grid-column: 2; grid-row: 2; }
 
-.rarity-breakdown { margin: 10px 0; width: min(500px, 80vw); }
-.rarity-breakdown-toggle { width: 100%; min-height: 32px; display: flex; justify-content: space-between; align-items: center; padding: 0 9px; border: 1px solid #303137; border-radius: 5px; background: #17181c; color: #dedce0; font: inherit; font-size: 11px; text-align: left; cursor: pointer; transition: border-color .16s, background .16s, color .16s; }
-.rarity-breakdown-toggle:hover { border-color: #515159; }
-.rarity-breakdown-toggle:focus-visible { outline: 2px solid #ee6678; outline-offset: 2px; }
-.rarity-breakdown-list { display: grid; gap: 8px; margin-top: 8px; padding: 10px; border: 1px solid #34353b; border-radius: 5px; background: #17181cf5; }
-/* One row per rarity: symbol, name, card count, ownership line and its own progress bar. */
-.rarity-breakdown-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 3px 8px; align-items: center; color: #bbb9c0; font-size: 10px; }
-.rarity-breakdown-symbol { grid-column: 1; grid-row: 1; align-self: start; display: flex; align-items: center; justify-content: center; }
+.rarity-breakdown { min-width: 0; width: 100%; }
+.rarity-breakdown-toggle { width: max-content; min-height: 32px; display: inline-flex; justify-content: flex-start; align-items: center; gap: 9px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #dedce0; font: inherit; font-size: 11px; text-align: left; cursor: pointer; transition: color .16s; }
+.rarity-breakdown-toggle:hover { color: #fff; }
+.rarity-breakdown-toggle:focus-visible { outline: 0; color: #ee8290; text-decoration: underline; text-underline-offset: 3px; }
+.rarity-breakdown-list { position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 100; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; margin: 0; padding: 10px; border: 1px solid #34353b; border-radius: 5px; background: #17181cf5; box-shadow: 0 12px 28px #000b; }
+.rarity-breakdown-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 8px; align-items: center; min-width: 0; padding: 8px; border: 1px solid #303137; border-radius: 5px; color: #bbb9c0; font-size: 10px; }
+.rarity-breakdown-symbol { grid-column: 1; grid-row: 1; display: flex; align-items: center; justify-content: center; }
 .rarity-breakdown-row strong { grid-column: 2; grid-row: 1; color: #ece9e7; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rarity-breakdown-row small { grid-column: 3; grid-row: 1; color: #99979f; font-size: 10px; }
-.rarity-breakdown-counts { grid-column: 2; grid-row: 2; }
-.rarity-breakdown-row i { grid-column: 1 / 4; grid-row: 3; height: 4px; overflow: hidden; border-radius: 3px; background: #313238; }
+.rarity-breakdown-row small { grid-column: 1 / -1; color: #99979f; font-size: 10px; }
+.rarity-breakdown-counts { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.rarity-breakdown-row i { grid-column: 1 / -1; height: 4px; overflow: hidden; border-radius: 3px; background: #313238; }
 .rarity-breakdown-row i b { display: block; height: 100%; border-radius: inherit; background: #e75067; }
+
+.export-filter-badge { display: inline-flex; align-items: center; margin-left: 5px; padding: 2px 7px; border: 1px solid #61404a; border-radius: 999px; background: #392128; color: #ff9aa8; font-size: 9px; font-weight: 650; line-height: 1.3; }
 
 /* The reverse holo row is filled with the same sheen the cards themselves show. */
 .rarity-breakdown-row.is-reverse i b { background: linear-gradient(90deg, #c9a9ff, #7fe8ff 45%, #ff9ec7); }
 .rarity-symbol.reverse-holo { color: #b493ff; font-size: 12px; }
 .rarity-symbol.unknown { color: #6b6b70; font-size: 12px; }
+
+/* Raise the text x-height consistently across the app without scaling card artwork or controls. */
+.tracker-app { font-size-adjust: 0.6; }
 
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
   .rarity-symbol.reverse-holo {
@@ -890,4 +971,3 @@
   .set-heading h1 { margin: 11px 0 8px; }
   .set-heading .set-percent { margin-left: 5px; padding: 1px 5px; font-size: 9px; }
 }
-
