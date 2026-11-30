@@ -5,7 +5,7 @@ import { filterCards } from '../../application/collection'
 import { recordSetTotals, setTotalCount } from '../../application/setTotals'
 import { TcgdexCatalog } from '../../adapters/tcgdex/TcgdexCatalog'
 import { ExcelXmlExporter } from '../../adapters/export/ExcelXmlExporter'
-import { rarityKind, reverseKey } from '../card-utils'
+import { cardVariantOwnershipKey, cardVariants, rarityKind } from '../card-utils'
 import { BinderPage } from './BinderPage'
 import type { BinderPageSize } from './BinderPage'
 import { DetailedCardRow } from './DetailedCardRow'
@@ -23,7 +23,7 @@ const filters: { id: CardFilter; label: string }[] = [
   { id: 'need', label: 'Needed' },
 ]
 
-type DisplayCard = { card: CardBrief; reverse: boolean }
+type DisplayCard = { card: CardBrief; variant: NonNullable<CardDetails['variants_detailed']>[number] }
 type RarityOption = { id: string; label: string; count: number; reverse: boolean; unknown: boolean }
 
 const REVERSE_HOLO_RARITY = 'Reverse Holo'
@@ -93,7 +93,7 @@ type Props = {
 }
 
 async function loadSetDetails(cards: CardBrief[]): Promise<Record<string, CardDetails>> {
-  const cacheKey = `mikudex.set-details.${cards[0].id.split('-')[0]}`
+  const cacheKey = `mikudex.set-details.v2.${cards[0].id.split('-')[0]}`
   const stored = localStorage.getItem(cacheKey)
 
   if (stored) {
@@ -179,11 +179,14 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
       .then(nextDetails => {
         if (!current) return
         setDetails(nextDetails)
-        // Card level truth: keeps the home page counters in step with what this set really prints.
+        // Card-level variant data keeps the home-page checklist size in sync with this set.
         if (Object.keys(nextDetails).length === cards.length) {
+          const variants = Object.values(nextDetails).flatMap(card => cardVariants(card))
+          const reverse = variants.filter(variant => variant.type === 'reverse').length
           recordSetTotals(cardSet.id, {
             total: cards.length,
-            reverse: Object.values(nextDetails).filter(card => card.variants?.reverse).length,
+            reverse,
+            extraVariants: Math.max(0, variants.length - cards.length - reverse),
           })
         }
       })
@@ -199,27 +202,27 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
     }
   }, [cardSet.id, cardSet.cards])
 
-  // The binder keeps the checklist plain: every card, owned or needed, with only reverse holos as an option.
+  // The binder shows the full print checklist; only reverse holo prints can be hidden.
   const withReverseHolos = showReverseHolos
 
   const displayCards = useMemo<DisplayCard[]>(() => {
     const cards = filterCards(cardSet.cards ?? [], ownership, 'all')
-    return cards.flatMap(card => [
-      { card, reverse: false },
-      ...(withReverseHolos && details[card.id]?.variants?.reverse ? [{ card, reverse: true }] : []),
-    ])
+    return cards.flatMap(card => cardVariants(details[card.id])
+      .filter(variant => withReverseHolos || variant.type !== 'reverse')
+      .map(variant => ({ card, variant })))
   }, [cardSet.cards, details, ownership, withReverseHolos])
 
   const rarityOptions = useMemo<RarityOption[]>(() => {
     const grouped = new Map<string, RarityOption>()
     displayCards.forEach(entry => {
-      const label = entry.reverse ? REVERSE_HOLO_RARITY : details[entry.card.id]?.rarity ?? UNKNOWN_RARITY
+      const reverse = entry.variant.type === 'reverse'
+      const label = reverse ? REVERSE_HOLO_RARITY : details[entry.card.id]?.rarity ?? UNKNOWN_RARITY
       const id = label
       const option = grouped.get(id) ?? {
         id,
         label,
         count: 0,
-        reverse: entry.reverse,
+        reverse,
         unknown: label === UNKNOWN_RARITY,
       }
       option.count += 1
@@ -235,17 +238,15 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
     })
   }, [displayCards, details])
 
-  const setOwnershipKeys = useMemo(() => (cardSet.cards ?? []).flatMap(card => {
-    const reverseId = reverseKey(card.id)
-    return [card.id, ...(details[card.id]?.variants?.reverse || ownership[reverseId] ? [reverseId] : [])]
-  }), [cardSet.cards, details, ownership])
+  const setOwnershipKeys = useMemo(() => (cardSet.cards ?? []).flatMap(card =>
+    cardVariants(details[card.id]).map(variant => cardVariantOwnershipKey(card.id, variant))), [cardSet.cards, details])
 
   const visibleCards = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return displayCards.filter(({ card, reverse }) => {
-      const owned = (ownership[reverse ? reverseKey(card.id) : card.id] ?? 0) > 0
+    return displayCards.filter(({ card, variant }) => {
+      const owned = (ownership[cardVariantOwnershipKey(card.id, variant)] ?? 0) > 0
       const matchesFilter = filter === 'all' || (filter === 'owned' ? owned : !owned)
-      const rarity = reverse ? REVERSE_HOLO_RARITY : details[card.id]?.rarity ?? UNKNOWN_RARITY
+      const rarity = variant.type === 'reverse' ? REVERSE_HOLO_RARITY : details[card.id]?.rarity ?? UNKNOWN_RARITY
       const matchesRarity = rarityFilter === null || rarity === rarityFilter
       const matchesSearch = !term || card.name.toLowerCase().includes(term) || card.localId.toLowerCase().includes(term)
       return matchesFilter && matchesRarity && matchesSearch
@@ -263,7 +264,7 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
   const pageCards = binderCards.slice(currentPage * pageSize, currentPage * pageSize + pageSize)
   const noCardsToShow = layout === 'binder' ? binderCards.length === 0 : visibleCards.length === 0
 
-  const ownedCount = displayCards.filter(({ card, reverse }) => (ownership[reverse ? reverseKey(card.id) : card.id] ?? 0) > 0).length
+  const ownedCount = displayCards.filter(({ card, variant }) => (ownership[cardVariantOwnershipKey(card.id, variant)] ?? 0) > 0).length
   // Until the variants arrive, the synced counters already know the real size of the checklist.
   const totalCount = loadingDetails ? setTotalCount(cardSet) : displayCards.length
   const neededCount = totalCount - ownedCount
@@ -342,8 +343,7 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
   }, [pageCount])
 
   function isOwned(displayCard: DisplayCard): boolean {
-    const key = displayCard.reverse ? reverseKey(displayCard.card.id) : displayCard.card.id
-    return (ownership[key] ?? 0) > 0
+    return (ownership[cardVariantOwnershipKey(displayCard.card.id, displayCard.variant)] ?? 0) > 0
   }
 
   function setAllOwnership(owned: boolean) {
@@ -366,8 +366,8 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
               <div className="kicker">{cardSet.releaseDate ?? 'POKÉMON TCG SET'}</div>
               <h1>{cardSet.name}</h1>
               <p>
-                {progress.owned} / {progress.total} cards
-                <span className="set-percent" title={`${progress.owned} of ${progress.total} cards owned`}>{progress.percent}%</span>
+                {progress.owned} / {progress.total} card prints
+                <span className="set-percent" title={`${progress.owned} of ${progress.total} card prints owned`}>{progress.percent}%</span>
               </p>
             </div>
           </div>
@@ -544,7 +544,7 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
             pageCount={pageCount}
             setName={cardSet.name}
             isOwned={isOwned}
-            onToggle={entry => onToggleOwnership(entry.reverse ? reverseKey(entry.card.id) : entry.card.id)}
+            onToggle={entry => onToggleOwnership(cardVariantOwnershipKey(entry.card.id, entry.variant))}
             onPageChange={goToPage}
           />
         ) : layout === 'grid' ? (
@@ -552,13 +552,13 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
             <div ref={cardContainerRef} className="cards-grid" style={{ '--card-columns': columns } as CSSProperties}>
               {visibleCards.map(displayCard => (
                 <GridCard
-                  key={`${displayCard.card.id}:${displayCard.reverse ? 'reverse' : 'normal'}`}
+                  key={cardVariantOwnershipKey(displayCard.card.id, displayCard.variant)}
                   card={displayCard.card}
                   total={cardSet.cardCount?.total ?? cardSet.cards?.length ?? 0}
-                  reverse={displayCard.reverse}
+                  variant={displayCard.variant}
                   details={details[displayCard.card.id]}
                   owned={isOwned(displayCard)}
-                  onToggle={() => onToggleOwnership(displayCard.reverse ? reverseKey(displayCard.card.id) : displayCard.card.id)}
+                  onToggle={() => onToggleOwnership(cardVariantOwnershipKey(displayCard.card.id, displayCard.variant))}
                 />
               ))}
             </div>
@@ -567,13 +567,13 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
           <div key="details" ref={cardContainerRef} className="detail-card-list card-view-enter">
             {visibleCards.map(displayCard => (
               <DetailedCardRow
-                key={`${displayCard.card.id}:${displayCard.reverse ? 'reverse' : 'normal'}`}
+                key={cardVariantOwnershipKey(displayCard.card.id, displayCard.variant)}
                 card={displayCard.card}
                 total={cardSet.cardCount?.total ?? cardSet.cards?.length ?? 0}
-                reverse={displayCard.reverse}
+                variant={displayCard.variant}
                 details={details[displayCard.card.id]}
                 owned={isOwned(displayCard)}
-                onToggle={() => onToggleOwnership(displayCard.reverse ? reverseKey(displayCard.card.id) : displayCard.card.id)}
+                onToggle={() => onToggleOwnership(cardVariantOwnershipKey(displayCard.card.id, displayCard.variant))}
               />
             ))}
           </div>
@@ -581,7 +581,7 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
       ) : (
         <div className="empty-cards">
           <span>◇</span>
-          <h2>{search ? 'No cards match that search' : filter === 'owned' ? 'No cards collected yet' : 'You’ve collected every card!'}</h2>
+          <h2>{search ? 'No cards match that search' : filter === 'owned' ? 'No card prints collected yet' : 'You’ve collected every print!'}</h2>
           <p>{search ? 'Clear the search box to see the whole set again.' : filter === 'owned' ? 'Click or tap a card to mark it as owned.' : 'Try another filter to see the set.'}</p>
         </div>
       )}
@@ -589,8 +589,8 @@ export function SetPage({ cardSet, ownership, onToggleOwnership, onSetOwnership 
       {!loadingDetails && !noCardsToShow && (
         <footer className="list-footer">
           {layout === 'binder'
-            ? `Page ${currentPage + 1} of ${pageCount} - showing ${pageCards.length} of ${binderCards.length} cards`
-            : `Showing ${visibleCards.length} of ${displayCards.length} cards`}
+            ? `Page ${currentPage + 1} of ${pageCount} - showing ${pageCards.length} of ${binderCards.length} card prints`
+            : `Showing ${visibleCards.length} of ${displayCards.length} card prints`}
           <span>Changes save automatically on this device</span>
         </footer>
       )}

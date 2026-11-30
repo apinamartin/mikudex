@@ -14,7 +14,7 @@ export function AppHeader({ totalCards }: Props) {
         <span className="save-state"><i /> SAVED LOCALLY</span>
         <a className="header-total" href="/">
           <b>{totalCards}</b>
-          <span>CARDS OWNED</span>
+          <span>PRINTS OWNED</span>
         </a>
       </div>
     </header>

@@ -1,5 +1,87 @@
+import type { CardBrief, CardDetails, DetailedCardVariant } from '../domain/models'
+
 export function reverseKey(cardId: string): string {
   return `${cardId}::reverse`
+}
+
+export function cardVariants(details?: CardDetails): DetailedCardVariant[] {
+  const variants: DetailedCardVariant[] = details?.variants_detailed?.length
+    ? details.variants_detailed
+    : [
+    { type: 'normal' },
+    ...(details?.variants?.holo ? [{ type: 'holo' as const }] : []),
+    ...(details?.variants?.reverse ? [{ type: 'reverse' as const }] : []),
+  ]
+  const order: Record<DetailedCardVariant['type'], number> = { normal: 0, holo: 1, reverse: 2 }
+  return variants
+    .map((variant, index) => ({ variant, index }))
+    .sort((left, right) => order[left.variant.type] - order[right.variant.type] || left.index - right.index)
+    .map(({ variant }) => variant)
+}
+
+export function cardVariantOwnershipKey(cardId: string, variant: DetailedCardVariant): string {
+  const plain = !variant.subtype
+    && (!variant.size || variant.size === 'standard')
+    && !variant.stamp?.length
+    && !variant.foil
+  if (plain && variant.type === 'normal') return cardId
+  if (plain && variant.type === 'reverse') return reverseKey(cardId)
+  const identity = variant.variantId ?? [
+    variant.type,
+    variant.subtype ?? '',
+    variant.size ?? '',
+    variant.stamp?.slice().sort().join(',') ?? '',
+    variant.foil ?? '',
+  ].join(':')
+  return `${cardId}::variant:${identity}`
+}
+
+function titleCase(value: string): string {
+  return value.split(/[-_ ]+/).filter(Boolean).map(part => part[0].toUpperCase() + part.slice(1)).join(' ')
+}
+
+export function cardVariantLabel(variant: DetailedCardVariant): string {
+  const type = variant.type === 'normal' ? 'Normal' : variant.type === 'holo' ? 'Holo' : 'Reverse Holo'
+  const foilLabels: Record<string, string> = {
+    pokeball: 'Poké Ball',
+    greatball: 'Great Ball',
+    ultraball: 'Ultra Ball',
+    masterball: 'Master Ball',
+    'player-reward': 'Player Reward',
+    'professor-program': 'Professor Program',
+  }
+  const descriptors = [
+    variant.foil ? foilLabels[variant.foil] ?? titleCase(variant.foil) : '',
+    variant.subtype ? titleCase(variant.subtype) : '',
+    ...(variant.stamp ?? []).map(titleCase),
+    variant.size === 'jumbo' ? 'Jumbo' : '',
+  ].filter(Boolean)
+  return [type, ...descriptors].join(' · ')
+}
+
+export type EnergyType = 'grass' | 'fire' | 'water' | 'lightning' | 'psychic' | 'fighting' | 'darkness' | 'metal' | 'dragon' | 'fairy' | 'colorless'
+export type HoloPattern = 'standard' | 'pokeball' | 'masterball' | 'team-rocket' | `energy-${EnergyType}`
+
+function cardEnergyType(card: CardBrief, details?: CardDetails): EnergyType | undefined {
+  const types = [...(details?.types ?? [])]
+  if (details?.category?.toLowerCase() === 'energy') types.push(card.name)
+  const energyTypes: EnergyType[] = ['grass', 'fire', 'water', 'lightning', 'psychic', 'fighting', 'darkness', 'metal', 'dragon', 'fairy', 'colorless']
+  return types
+    .map(value => energyTypes.find(type => value.toLowerCase().includes(type)))
+    .find((type): type is EnergyType => type !== undefined)
+}
+
+export function cardHoloPattern(card: CardBrief, details: CardDetails | undefined, variant: DetailedCardVariant): HoloPattern | null {
+  if (/(?:^|\s)ex$/i.test(card.name)) return null
+  if (variant.type !== 'reverse') return null
+  if (variant.foil === 'masterball') return 'masterball'
+  if (variant.foil?.includes('ball')) return 'pokeball'
+  if (variant.foil === 'energy') {
+    const type = cardEnergyType(card, details)
+    if (type) return `energy-${type}`
+  }
+  if (/team rocket|rocket['’]s/i.test(card.name) || variant.stamp?.some(stamp => /team.?rocket/i.test(stamp))) return 'team-rocket'
+  return 'standard'
 }
 
 /** Coarse rarity family used both by the on-screen symbol and by the Excel export. */

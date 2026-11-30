@@ -29,7 +29,9 @@ export function isUnknownSet(setId: string): boolean {
 export function recordSetTotals(setId: string, totals: SetTotals): void {
   const measured = measuredTotals()
   const previous = measured[setId]
-  if (previous?.total === totals.total && previous?.reverse === totals.reverse) return
+  if (previous?.total === totals.total
+    && previous?.reverse === totals.reverse
+    && previous?.extraVariants === totals.extraVariants) return
 
   measured[setId] = totals
   try {
@@ -50,11 +52,12 @@ export function setTotalsFor(set: CardSet, provisional: Record<string, SetTotals
   return {
     total: set.cardCount?.total ?? set.cards?.length ?? 0,
     reverse: set.cardCount?.reverse ?? 0,
+    extraVariants: 0,
   }
 }
 
-/** Full checklist size of a set: every card plus every reverse holo print. */
+/** Full checklist size of a set, including every separately collectible print variant. */
 export function setTotalCount(set: CardSet, provisional: Record<string, SetTotals> = {}): number {
   const totals = setTotalsFor(set, provisional)
-  return totals.total + totals.reverse
+  return totals.total + totals.reverse + (totals.extraVariants ?? 0)
 }

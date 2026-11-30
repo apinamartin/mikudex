@@ -30,6 +30,7 @@ async function lookupSetTotals(set: CardSet): Promise<SetTotals> {
   return {
     total: cardSet.cards?.length ?? cardSet.cardCount?.total ?? 0,
     reverse: cardSet.cardCount?.reverse ?? 0,
+    extraVariants: 0,
   }
 }
 
@@ -97,7 +98,7 @@ export function HomePage({ eras, ownership, loading, error, totalCards, totalUni
 
         <div className="collection-total">
           <strong>{totalUnique}<small> / {catalogTotal.toLocaleString()}</small></strong>
-          <span>unique cards collected</span>
+          <span>unique card prints collected</span>
         </div>
       </div>
 
@@ -148,7 +149,7 @@ export function HomePage({ eras, ownership, loading, error, totalCards, totalUni
                     </div>
                     <div className="set-tile-info">
                       <span className="set-tile-name">{set.name}</span>
-                      <span className="set-tile-progress">{progress.owned} <i>/</i> {progress.total} <small>cards</small></span>
+                      <span className="set-tile-progress">{progress.owned} <i>/</i> {progress.total} <small>prints</small></span>
                     </div>
                     <div className="set-progress-track"><span style={{ width: `${progress.percent}%` }} /></div>
                   </a>
@@ -163,7 +164,7 @@ export function HomePage({ eras, ownership, loading, error, totalCards, totalUni
 
       <div className="home-note">
         Collection data and artwork provided by <a href="https://tcgdex.dev" target="_blank" rel="noreferrer">TCGdex</a>
-        <span>{totalCards} physical cards · {totalUnique} unique cards owned</span>
+        <span>{totalCards} physical cards · {totalUnique} unique card prints owned</span>
       </div>
     </section>
   )

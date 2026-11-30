@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import type { CardBrief, CardDetails } from '../../domain/models'
+import type { CardBrief, CardDetails, DetailedCardVariant } from '../../domain/models'
 import { rarityKind } from '../card-utils'
 import { RaritySymbol } from './RaritySymbol'
 
-type DisplayCard = { card: CardBrief; reverse: boolean }
+type DisplayCard = { card: CardBrief; variant: DetailedCardVariant }
 type Props = { cards: DisplayCard[]; details: Record<string, CardDetails>; isOwned: (card: DisplayCard) => boolean }
 
 const REVERSE_HOLO = 'Reverse Holo'
@@ -37,8 +37,9 @@ export function RarityBreakdown({ cards, details, isOwned }: Props) {
     const grouped = new Map<string, Row>()
     cards.forEach(entry => {
       // A reverse holo is its own category: it never joins the row of the card it mirrors.
-      const rarity = entry.reverse ? REVERSE_HOLO : (details[entry.card.id]?.rarity ?? UNKNOWN)
-      const row = grouped.get(rarity) ?? { rarity, reverse: entry.reverse, total: 0, owned: 0 }
+      const reverse = entry.variant.type === 'reverse'
+      const rarity = reverse ? REVERSE_HOLO : (details[entry.card.id]?.rarity ?? UNKNOWN)
+      const row = grouped.get(rarity) ?? { rarity, reverse, total: 0, owned: 0 }
       row.total += 1
       row.owned += isOwned(entry) ? 1 : 0
       grouped.set(rarity, row)
@@ -65,7 +66,7 @@ export function RarityBreakdown({ cards, details, isOwned }: Props) {
                 : <RaritySymbol rarity={row.rarity} />}
           </span>
           <strong>{row.rarity}</strong>
-          <small>{row.total} cards</small>
+          <small>{row.total} card prints</small>
           <span className="rarity-breakdown-counts">{row.owned} owned · {missing} missing · {percent}%</span>
           <i><b style={{ width: `${percent}%` }}/></i>
         </div>

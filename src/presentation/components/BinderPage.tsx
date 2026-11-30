@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
-import type { CardBrief, CardDetails } from '../../domain/models'
+import type { CardBrief, CardDetails, DetailedCardVariant } from '../../domain/models'
 import { GridCard } from './GridCard'
+import { cardVariantOwnershipKey } from '../card-utils'
 
-export type BinderEntry = { card: CardBrief; reverse: boolean }
+export type BinderEntry = { card: CardBrief; variant: DetailedCardVariant }
 export type BinderPageSize = 9 | 12
 
 type Props = {
@@ -64,11 +65,11 @@ export function BinderPage({ cards, details, total, pageSize, page, pageCount, s
             <div className="binder-sheet-body">
               <div className={`binder-pocket-grid cols-${columns}`}>
                 {entries.map(entry => (
-                  <div className="binder-pocket" key={`${entry.card.id}:${entry.reverse ? 'reverse' : 'normal'}`}>
+                  <div className="binder-pocket" key={cardVariantOwnershipKey(entry.card.id, entry.variant)}>
                     <GridCard
                       card={entry.card}
                       total={total}
-                      reverse={entry.reverse}
+                      variant={entry.variant}
                       details={details[entry.card.id]}
                       owned={isOwned(entry)}
                       onToggle={() => onToggle(entry)}
@@ -83,7 +84,7 @@ export function BinderPage({ cards, details, total, pageSize, page, pageCount, s
 
             <footer className="binder-sheet-footer">
               <span className="binder-sheet-set">{setName}</span>
-              <span className="binder-sheet-count">{cards.length} cards</span>
+              <span className="binder-sheet-count">{cards.length} card prints</span>
               <span className="binder-sheet-page">Page {page + 1} / {pageCount}</span>
             </footer>
           </div>

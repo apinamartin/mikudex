@@ -529,6 +529,7 @@
 .detail-rarity { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .detail-rarity .rarity-symbol { flex: 0 0 22px; }
 .detail-rarity small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail-variant-label { color: #e58b98; font-size: 10px; }
 
 .detail-card-main { position: relative; }
 .card-view-enter { animation: card-view-enter .24s ease-out both; }
@@ -562,12 +563,15 @@
   box-shadow: 0 8px 18px #0006;
 }
 
-/* Reverse holo entries: a full tile / row beside the normal copy, labelled with text. */
+/* Every distinct print variant gets its own checklist entry and visible label. */
 .card-variant-badge {
   position: absolute;
   z-index: 2;
-  top: 5px;
+  top: 25px;
   left: 5px;
+  max-width: calc(100% - 10px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   border: 1px solid #ffffff3d;
   border-radius: 3px;
   background: linear-gradient(115deg, #2b2340f2, #1b2c3af2 45%, #3a2140f2);
@@ -583,6 +587,10 @@
   white-space: nowrap;
 }
 
+.card-index,
+.rarity-badge,
+.card-owned-check { z-index: 3; }
+
 .card-tile.is-reverse-holo {
   box-shadow: inset 0 0 0 2px #b493ff5c;
 }
@@ -597,10 +605,37 @@
 }
 
 @media (max-width: 600px) {
-  .card-variant-badge { top: 3px; left: 3px; font-size: 6px; padding: 2px 3px; }
+  .card-variant-badge { top: 22px; left: 3px; max-width: calc(100% - 6px); font-size: 6px; padding: 2px 3px; }
 }
 
-.reverse-holo-shine { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; opacity: .9; mix-blend-mode: screen; filter: drop-shadow(0 0 3px #c5f8ff99); }
+.reverse-holo-shine { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; opacity: .72; mix-blend-mode: screen; filter: drop-shadow(0 0 3px #c5f8ff99); fill: #e7fbff; }
+.holo-pattern-energy-grass { color: #8dff9c; fill: #83ff91; opacity: .9; }
+.holo-pattern-energy-fire { color: #ffb064; fill: #ff704f; opacity: .9; }
+.holo-pattern-energy-water { color: #8ce9ff; fill: #8ce9ff; opacity: .9; }
+.holo-pattern-energy-lightning { color: #fff28a; fill: #ffe66d; opacity: .9; }
+.holo-pattern-energy-psychic { color: #e4a5ff; fill: #d78cff; opacity: .9; }
+.holo-pattern-energy-fighting { color: #ffc184; fill: #ffad70; opacity: .9; }
+.holo-pattern-energy-darkness { color: #c1a8ff; fill: #9c83d8; opacity: .9; }
+.holo-pattern-energy-metal { color: #d9e7ff; fill: #b5c9e8; opacity: .9; }
+.holo-pattern-energy-dragon { color: #ffda7c; fill: #ffc65e; opacity: .9; }
+.holo-pattern-energy-fairy { color: #ffbde8; fill: #ffa9de; opacity: .9; }
+.holo-pattern-energy-psychic,
+.holo-pattern-energy-water,
+.holo-pattern-energy-metal { fill: none; }
+.holo-pattern-energy-colorless { color: #f5f2e8; fill: #f5f2e8; opacity: .9; }
+.holo-pattern-team-rocket { color: #e32636; fill: #e32636; opacity: .94; }
+.team-rocket-mark { filter: drop-shadow(0 1px 1px #240207); }
+.holo-pattern-pokeball { color: #fff; fill: #fff; opacity: .52; }
+.holo-pattern-pokeball > g > circle:first-child { fill: #effaff; fill-opacity: .16; stroke: currentColor; stroke-width: 2; }
+.holo-pattern-pokeball > g > path:first-of-type { fill: #ff526d; fill-opacity: .58; }
+.holo-pattern-pokeball > g > path:nth-of-type(2) { fill: none; stroke: currentColor; stroke-opacity: .8; }
+.holo-pattern-pokeball > g > circle:last-child { fill: #fff; }
+.holo-pattern-masterball { color: #fff; fill: #fff; opacity: .58; }
+.holo-pattern-masterball > g > circle:first-child { fill: #d7d2ff; fill-opacity: .18; stroke: currentColor; stroke-width: 2; }
+.holo-pattern-masterball > g > path:first-of-type { fill: #9c76ff; fill-opacity: .68; }
+.holo-pattern-masterball > g > path:nth-of-type(2) { fill: none; stroke: currentColor; stroke-opacity: .82; }
+.holo-pattern-masterball > g > path:nth-of-type(3) { fill: none; stroke: #ff8be6; stroke-width: 3; }
+.holo-pattern-masterball > g > circle:last-child { fill: #fff; }
 .detail-card-main .reverse-holo-shine { top: 14px; bottom: 14px; left: 13px; width: 78px; height: auto; border-radius: 4px; }
 @media (max-width: 600px) { .detail-card-main .reverse-holo-shine { top: 11px; bottom: 11px; left: 10px; width: 56px; } }
 

@@ -10,10 +10,10 @@ export function filterCards(cards: CardBrief[], ownership: Ownership, filter: Ca
 }
 
 export function setProgress(set: CardSet, ownership: Ownership, totals?: SetTotals): { owned: number; total: number; percent: number } {
-  const owned = set.cards
-    ? set.cards.reduce((count, card) => count + ((ownership[card.id] ?? 0) > 0 ? 1 : 0) + ((ownership[`${card.id}::reverse`] ?? 0) > 0 ? 1 : 0), 0)
-    : Object.entries(ownership).filter(([id, count]) => id.startsWith(`${set.id}-`) && count > 0).length
+  const owned = Object.entries(ownership)
+    .filter(([id, count]) => id.startsWith(`${set.id}-`) && count > 0)
+    .length
   const known = totals ?? setTotalsFor(set)
-  const total = known.total + known.reverse
+  const total = known.total + known.reverse + (known.extraVariants ?? 0)
   return { owned, total, percent: total ? Math.min(100, Math.round(owned / total * 100)) : 0 }
 }
